@@ -22,6 +22,7 @@ class Car:
         self.total_fitness = 0.0
         self.distance_traveled = 0.0
         self.steering_effort = 0.0
+        self.armed = False
         self.sensor_angles = [-75, -50, -25, 0, 25, 50, 75]
         self.max_sensor_dist = 220
         self.sensors = [self.max_sensor_dist] * len(self.sensor_angles)
