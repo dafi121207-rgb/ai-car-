@@ -69,9 +69,9 @@ def road_span(surface, point, across, wall_type, limit=220):
             if is_wall(surface.get_at((px, py)), wall_type):
                 break
         if direction < 0:
-            right = step
-        else:
             left = step
+        else:
+            right = step
     return left, right
 
 
@@ -83,7 +83,7 @@ def start_finish_points(track):
 
 def draw_start_finish(surface, track):
     start_end, angle, across = start_finish_points(track)
-    left, right = road_span(surface, start_end, across, track.get("wall_type", "black"), limit=80)
+    left, right = road_span(surface, start_end, across, track.get("wall_type", "black"), limit=400)
     finish = start_end + angle * 24
 
     # Start and finish share spawn line; checker blocks keep both labels readable.

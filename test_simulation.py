@@ -5,6 +5,7 @@ import pygame
 
 from car import Car
 from nn import NeuralNetwork
+from tracks import road_span
 
 
 class ModelTests(unittest.TestCase):
@@ -80,6 +81,16 @@ class CarTests(unittest.TestCase):
         pygame.draw.rect(surface, (0, 0, 0), (35, 35, 10, 10))
         car.cast_sensors(surface, 80, 80, "black")
         self.assertFalse(car.alive)
+
+    def test_road_span_measures_left_and_right_from_start_point(self):
+        surface = pygame.Surface((200, 100))
+        surface.fill((255, 255, 255))
+        pygame.draw.rect(surface, (0, 0, 0), (0, 0, 20, 100))
+        pygame.draw.rect(surface, (0, 0, 0), (180, 0, 20, 100))
+        left, right = road_span(
+            surface, pygame.Vector2(50, 50), pygame.Vector2(1, 0), "black", limit=400
+        )
+        self.assertEqual((left, right), (32, 130))
 
     def test_start_finish_crossing_marks_lap_complete(self):
         car = Car(100, 100, 0)
