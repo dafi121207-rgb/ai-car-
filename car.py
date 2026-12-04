@@ -16,7 +16,6 @@ class Car:
         self.angle = float(angle)
         self.start_xy = (self.x, self.y)
         self.start_angle = self.angle
-        self.start_forward = (math.cos(math.radians(self.angle)), math.sin(math.radians(self.angle)))
         self.speed = 3
         self.rotation_speed = 5
         self.alive = True
@@ -44,10 +43,6 @@ class Car:
         self.start_xy = (self.x, self.y)
         self.start_angle = self.angle
         self.start_forward = (math.cos(math.radians(self.start_angle)), math.sin(math.radians(self.start_angle)))
-        self.lap_complete = False
-        self.armed = False
-        self.track_width = 48
-        self.start_forward = (math.cos(math.radians(self.start_angle)), math.sin(math.radians(self.start_angle)))
         self.alive = True
         self.time_alive = 0
         self.total_fitness = 0.0
@@ -56,13 +51,14 @@ class Car:
         self.lap_complete = False
         self.armed = False
         self.visited = set()
+        self.last_sector = None
         self.sensors = [self.max_sensor_dist] * len(self.sensor_angles)
 
     def think_and_drive(self, track_surface, width=800, height=600, wall_type="red_black"):
         if not self.alive:
             return
 
-        if self.time_alive >= 2000 or not (0 <= self.x < width and 0 <= self.y < height):
+        if self.time_alive >= 4000 or not (0 <= self.x < width and 0 <= self.y < height):
             self.alive = False
             return
 
@@ -100,15 +96,21 @@ class Car:
             self.lap_complete = True
             self.total_fitness += 1000.0
             self.alive = False
-        elif self.distance_traveled > 400 and (abs(side) > 14 or lateral > 36):
+        elif self.distance_traveled > 400 and side < -14:
             self.armed = True
 
     def update_progress(self, track_surface, wall_type):
         # Reward exploring distinct road cells, instead of merely staying alive.
         cell = (int(self.x // 24), int(self.y // 24))
-        if is_drivable(track_surface, self.x, self.y, wall_type) and cell not in self.visited:
+        if not is_drivable(track_surface, self.x, self.y, wall_type):
+            return
+        if cell not in self.visited:
             self.visited.add(cell)
             self.total_fitness += 4.0
+        sector = (int(self.x // 80), int(self.y // 80))
+        if sector != self.last_sector:
+            self.last_sector = sector
+            self.total_fitness += 20.0
 
     def cast_sensors(self, track_surface, width, height, wall_type):
         for i, rel_angle in enumerate(self.sensor_angles):
