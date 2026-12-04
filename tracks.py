@@ -101,12 +101,14 @@ def draw_start_finish(surface, track):
     label = font.render("START / FINISH", True, (255, 255, 255))
     lx = max(2, min(round(start_end.x + 8), surface.get_width() - label.get_width() - 2))
     ly = max(2, min(round(start_end.y - 22), surface.get_height() - label.get_height() - 2))
+    bg_rect = label.get_rect(topleft=(lx, ly)).inflate(6, 4)
+    pygame.draw.rect(surface, (20, 20, 20), bg_rect)
     surface.blit(label, (lx, ly))
 
 
 # Daftar Track dengan koordinat START khusus per sirkuit
 TRACKS = [
     {"name": "PNG Track 1", "draw_func": draw_png_track_1, "start": (47, 497), "angle": 270, "wall_type": "red_black"},
-    {"name": "PNG Track 2", "draw_func": draw_png_track_2, "start": (100, 500), "angle": -90, "wall_type": "black"},
+    {"name": "PNG Track 2", "draw_func": draw_png_track_2, "start": (116, 428), "angle": -90, "wall_type": "black"},
     {"name": "PNG Track 3", "draw_func": draw_png_track_3, "start": (64, 67), "angle": 0, "wall_type": "gold"}
 ]
