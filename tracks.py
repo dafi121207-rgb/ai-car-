@@ -36,21 +36,64 @@ def draw_png_track_3(surface, width=800, height=600):
     else:
         surface.fill(WALL_COLOR)
 
-def draw_start_finish(surface, track):
+def is_wall(color, wall_type):
+    r, g, b = color[:3]
+    if wall_type == "red_black":
+        return r > 80 or g > 40
+    if wall_type == "white":
+        return r > 200 and g > 200 and b > 200
+    if wall_type == "black":
+        return r < 50 and g < 50 and b < 50
+    if wall_type == "gold":
+        return r > 220 and g > 170 and b < 60
+    return False
+
+
+def road_span(surface, point, across, wall_type, limit=220):
+    left = right = 0
+    for direction in (-1, 1):
+        step = 0
+        while step < limit:
+            step += 2
+            px = int(point.x + across.x * direction * step)
+            py = int(point.y + across.y * direction * step)
+            if not (0 <= px < surface.get_width() and 0 <= py < surface.get_height()):
+                break
+            if is_wall(surface.get_at((px, py)), wall_type):
+                break
+        if direction < 0:
+            right = step
+        else:
+            left = step
+    return left, right
+
+
+def start_finish_points(track):
     x, y = track["start"]
     angle = pygame.math.Vector2(1, 0).rotate(track["angle"])
-    across = pygame.math.Vector2(-angle.y, angle.x)
-    start_end = pygame.Vector2(x, y)
+    return pygame.Vector2(x, y), angle, pygame.math.Vector2(-angle.y, angle.x)
 
-    # Start and finish share spawn line; draw after sensor updates so marking is visual only.
-    for step in range(-24, 24, 8):
-        color = (30, 230, 70) if (step // 8) % 2 == 0 else (255, 255, 255)
-        pygame.draw.line(surface, color, start_end + across * step, start_end + across * (step + 8), 5)
 
-    font = pygame.font.Font(None, 18)
+def draw_start_finish(surface, track):
+    start_end, angle, across = start_finish_points(track)
+    left, right = road_span(surface, start_end, across, track.get("wall_type", "black"), limit=80)
+    finish = start_end + angle * 24
+
+    # Start and finish share spawn line; checker blocks keep both labels readable.
+    left_point = start_end - across * left
+    span = left + right
+    block = max(4, span / 8)
+    for index in range(8):
+        a = left_point + across * (index * block)
+        b = left_point + across * min((index + 1) * block, span)
+        color = (30, 255, 70) if index % 2 == 0 else (255, 255, 255)
+        pygame.draw.line(surface, (20, 20, 20), a, b, 11)
+        pygame.draw.line(surface, color, a, b, 5)
+
+    font = pygame.font.Font(None, 20)
     label = font.render("START / FINISH", True, (255, 255, 255))
     lx = max(2, min(round(start_end.x + 8), surface.get_width() - label.get_width() - 2))
-    ly = max(2, min(round(start_end.y - 20), surface.get_height() - label.get_height() - 2))
+    ly = max(2, min(round(start_end.y - 22), surface.get_height() - label.get_height() - 2))
     surface.blit(label, (lx, ly))
 
 

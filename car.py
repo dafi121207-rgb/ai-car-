@@ -39,8 +39,11 @@ class Car:
         self.angle = float(start_angle)
         self.start_xy = (self.x, self.y)
         self.start_angle = self.angle
+        self.start_forward = (math.cos(math.radians(self.start_angle)), math.sin(math.radians(self.start_angle)))
         self.lap_complete = False
         self.armed = False
+        self.track_width = 48
+        self.start_forward = (math.cos(math.radians(self.start_angle)), math.sin(math.radians(self.start_angle)))
         self.alive = True
         self.time_alive = 0
         self.total_fitness = 0.0
@@ -86,11 +89,12 @@ class Car:
         forward = (math.cos(start_rad), math.sin(start_rad))
         side = (self.x - sx) * forward[0] + (self.y - sy) * forward[1]
         previous_side = (previous_x - sx) * forward[0] + (previous_y - sy) * forward[1]
-        if self.armed and previous_side < 0 <= side:
+        lateral = abs((self.x - sx) * -forward[1] + (self.y - sy) * forward[0])
+        if self.armed and previous_side < 0 <= side and lateral <= 28:
             self.lap_complete = True
             self.total_fitness += 1000.0
             self.alive = False
-        elif self.distance_traveled > 400 and abs(side) > 14:
+        elif self.distance_traveled > 400 and (abs(side) > 14 or lateral > 36):
             self.armed = True
 
     def cast_sensors(self, track_surface, width, height, wall_type):
@@ -102,8 +106,8 @@ class Car:
                 px = int(self.x + math.cos(abs_angle) * dist)
                 py = int(self.y + math.sin(abs_angle) * dist)
 
+                # Canvas edge acts like a wall for sensors; the car still dies when its center leaves.
                 if px < 0 or px >= width or py < 0 or py >= height:
-                    self.alive = False
                     break
 
                 r, g, b = track_surface.get_at((px, py))[:3]
