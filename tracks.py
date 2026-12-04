@@ -8,8 +8,8 @@ def load_track_image(filename, width=800, height=600):
     try:
         img = pygame.image.load(filename)
         return pygame.transform.scale(img, (width, height))
-    except FileNotFoundError:
-        print(f"[WARNING] File {filename} tidak ditemukan, menggunakan fallback.")
+    except (FileNotFoundError, pygame.error) as exc:
+        print(f"[WARNING] Tidak dapat memuat {filename}: {exc}; menggunakan fallback.")
         return None
 
 # Load gambar sirkuit

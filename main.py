@@ -50,17 +50,24 @@ def main():
                 if event.key == pygame.K_4: sim_speed = 50
 
                 if event.key == pygame.K_s:
-                    best_car = max(population, key=lambda c: c.time_alive)
-                    best_car.brain.save_to_file("best_brain.json", generation)
+                    best_car = max(population, key=lambda c: c.total_fitness)
+                    best_car.brain.save_to_file("best_brain.json", generation, {
+                        "track": active_track["name"],
+                        "fitness": best_car.total_fitness,
+                        "time_alive": best_car.time_alive,
+                    })
+                    print(f"[SUCCESS] Best AI saved: generation {generation}, fitness {best_car.total_fitness:.1f}")
 
                 if event.key == pygame.K_l:
-                    saved_gen = population[0].brain.load_from_file("best_brain.json")
-                    if saved_gen is not None:
-                        generation = saved_gen
-                        for car in population[1:]:
-                            car.brain.load_from_file("best_brain.json")
+                    loaded = population[0].brain.load_from_file("best_brain.json")
+                    if loaded is None:
+                        print("[ERROR] AI file missing or invalid; population unchanged.")
+                    else:
+                        generation = loaded
                         for car in population:
+                            car.brain.load_from_file("best_brain.json")
                             car.reset_for_track(active_track["start"], active_track["angle"])
+                        print(f"[SUCCESS] AI loaded from generation {generation}.")
 
                 if event.key == pygame.K_t:
                     current_track_idx = (current_track_idx + 1) % len(TRACKS)
@@ -69,11 +76,10 @@ def main():
                         car.reset_for_track(active_track["start"], active_track["angle"])
 
         for _ in range(sim_speed):
-            alive_count = 0
             for car in population:
                 if car.alive:
                     car.think_and_drive(screen, TRACK_WIDTH, HEIGHT, active_track.get("wall_type", "black"))
-                    alive_count += 1
+            alive_count = sum(1 for car in population if car.alive)
             if alive_count == 0:
                 break
 

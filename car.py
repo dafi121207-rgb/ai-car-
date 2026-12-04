@@ -1,57 +1,71 @@
-import pygame
 import math
+
+import pygame
+
 from nn import NeuralNetwork
-from tracks import WALL_COLOR
 
 CAR_COLOR = (255, 50, 50)
 SENSOR_COLOR = (0, 255, 0)
 
+
 class Car:
     def __init__(self, x, y, angle=0):
-        self.x = x
-        self.y = y
-        self.angle = angle
+        self.x = float(x)
+        self.y = float(y)
+        self.angle = float(angle)
         self.speed = 3
         self.rotation_speed = 5
         self.alive = True
         self.time_alive = 0
-        self.total_fitness = 0
-
+        self.total_fitness = 0.0
+        self.distance_traveled = 0.0
+        self.steering_effort = 0.0
         self.sensor_angles = [-75, -50, -25, 0, 25, 50, 75]
-        self.max_sensor_dist = 220  #pandangan AI
+        self.max_sensor_dist = 220
         self.sensors = [self.max_sensor_dist] * len(self.sensor_angles)
         self.brain = NeuralNetwork(input_size=7, hidden1=12, hidden2=12, output_size=1)
 
         try:
             self.original_image = pygame.image.load("car.png").convert_alpha()
             self.original_image = pygame.transform.scale(self.original_image, (25, 14))
-        except FileNotFoundError:
+        except (FileNotFoundError, pygame.error):
             self.original_image = None
 
     def reset_for_track(self, start_pos, start_angle=0):
-        self.x, self.y = start_pos
-        self.angle = start_angle
+        self.x, self.y = map(float, start_pos)
+        self.angle = float(start_angle)
         self.alive = True
         self.time_alive = 0
+        self.total_fitness = 0.0
+        self.distance_traveled = 0.0
+        self.steering_effort = 0.0
+        self.sensors = [self.max_sensor_dist] * len(self.sensor_angles)
 
     def think_and_drive(self, track_surface, width=800, height=600, wall_type="red_black"):
         if not self.alive:
             return
 
-        self.time_alive += 1
-        if self.time_alive > 2000:
+        if self.time_alive >= 2000 or not (0 <= self.x < width and 0 <= self.y < height):
             self.alive = False
             return
-        
+
         self.cast_sensors(track_surface, width, height, wall_type)
+        if not self.alive:
+            return
 
         normalized_inputs = [1.0 - (dist / self.max_sensor_dist) for dist in self.sensors]
-        steer_decision = self.brain.forward(normalized_inputs)
-
+        steer_decision = float(self.brain.forward(normalized_inputs))
         self.angle += steer_decision * self.rotation_speed
         rad = math.radians(self.angle)
         self.x += math.cos(rad) * self.speed
         self.y += math.sin(rad) * self.speed
+        self.time_alive += 1
+        self.distance_traveled += self.speed
+        self.steering_effort += abs(steer_decision)
+
+        # Reward staying alive and maintaining forward clearance; penalize oscillatory steering.
+        forward_clearance = self.sensors[len(self.sensors) // 2] / self.max_sensor_dist
+        self.total_fitness += 1.0 + 0.25 * forward_clearance - 0.05 * abs(steer_decision)
 
     def cast_sensors(self, track_surface, width, height, wall_type):
         for i, rel_angle in enumerate(self.sensor_angles):
@@ -63,23 +77,26 @@ class Car:
                 py = int(self.y + math.sin(abs_angle) * dist)
 
                 if px < 0 or px >= width or py < 0 or py >= height:
+                    self.alive = False
                     break
 
                 r, g, b = track_surface.get_at((px, py))[:3]
-
                 if wall_type == "red_black":
-                    if r > 80 or g > 40:
-                        break
-                elif wall_type == "white" and (r > 200 and g > 200 and b > 200):
-                    break
-                elif wall_type == "black" and (r < 50 and g < 50 and b < 50):
-                    break
-                elif wall_type == "gold" and (r > 220 and g > 170 and b < 60):
-                    break
-             
+                    hit_wall = r > 80 or g > 40
+                elif wall_type == "white":
+                    hit_wall = r > 200 and g > 200 and b > 200
+                elif wall_type == "black":
+                    hit_wall = r < 50 and g < 50 and b < 50
+                elif wall_type == "gold":
+                    hit_wall = r > 220 and g > 170 and b < 60
+                else:
+                    hit_wall = False
 
-            self.sensors[i] = dist
-            if dist <= 8:
+                if hit_wall:
+                    break
+
+            self.sensors[i] = min(dist, self.max_sensor_dist)
+            if dist <= 5:
                 self.alive = False
 
     def draw(self, surface, draw_sensors=True):
@@ -95,8 +112,7 @@ class Car:
 
         if self.original_image:
             rotated_image = pygame.transform.rotate(self.original_image, -self.angle)
-            new_rect = rotated_image.get_rect(center=(int(self.x), int (self.y)))
+            new_rect = rotated_image.get_rect(center=(int(self.x), int(self.y)))
             surface.blit(rotated_image, new_rect.topleft)
         else:
-
             pygame.draw.circle(surface, CAR_COLOR, (int(self.x), int(self.y)), 8)
