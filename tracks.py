@@ -49,6 +49,13 @@ def is_wall(color, wall_type):
     return False
 
 
+def is_drivable(surface, x, y, wall_type):
+    px, py = int(x), int(y)
+    if not (0 <= px < surface.get_width() and 0 <= py < surface.get_height()):
+        return False
+    return not is_wall(surface.get_at((px, py)), wall_type)
+
+
 def road_span(surface, point, across, wall_type, limit=220):
     left = right = 0
     for direction in (-1, 1):

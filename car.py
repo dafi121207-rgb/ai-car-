@@ -3,6 +3,7 @@ import math
 import pygame
 
 from nn import NeuralNetwork
+from tracks import is_drivable
 
 CAR_COLOR = (255, 50, 50)
 SENSOR_COLOR = (0, 255, 0)
@@ -15,6 +16,7 @@ class Car:
         self.angle = float(angle)
         self.start_xy = (self.x, self.y)
         self.start_angle = self.angle
+        self.start_forward = (math.cos(math.radians(self.angle)), math.sin(math.radians(self.angle)))
         self.speed = 3
         self.rotation_speed = 5
         self.alive = True
@@ -22,7 +24,9 @@ class Car:
         self.total_fitness = 0.0
         self.distance_traveled = 0.0
         self.steering_effort = 0.0
+        self.lap_complete = False
         self.armed = False
+        self.visited = set()
         self.sensor_angles = [-75, -50, -25, 0, 25, 50, 75]
         self.max_sensor_dist = 220
         self.sensors = [self.max_sensor_dist] * len(self.sensor_angles)
@@ -51,6 +55,7 @@ class Car:
         self.steering_effort = 0.0
         self.lap_complete = False
         self.armed = False
+        self.visited = set()
         self.sensors = [self.max_sensor_dist] * len(self.sensor_angles)
 
     def think_and_drive(self, track_surface, width=800, height=600, wall_type="red_black"):
@@ -73,13 +78,14 @@ class Car:
         self.x += math.cos(rad) * self.speed
         self.y += math.sin(rad) * self.speed
         self.check_lap_crossing(previous_x, previous_y)
+        self.update_progress(track_surface, wall_type)
         self.time_alive += 1
         self.distance_traveled += self.speed
         self.steering_effort += abs(steer_decision)
 
-        # Reward staying alive and maintaining forward clearance; penalize oscillatory steering.
+        # Reward exploring distinct road cells, instead of merely staying alive.
         forward_clearance = self.sensors[len(self.sensors) // 2] / self.max_sensor_dist
-        self.total_fitness += 1.0 + 0.25 * forward_clearance - 0.05 * abs(steer_decision)
+        self.total_fitness += 0.1 + 0.25 * forward_clearance - 0.05 * abs(steer_decision)
 
     def check_lap_crossing(self, previous_x, previous_y):
         if not hasattr(self, "start_xy"):
@@ -96,6 +102,13 @@ class Car:
             self.alive = False
         elif self.distance_traveled > 400 and (abs(side) > 14 or lateral > 36):
             self.armed = True
+
+    def update_progress(self, track_surface, wall_type):
+        # Reward exploring distinct road cells, instead of merely staying alive.
+        cell = (int(self.x // 24), int(self.y // 24))
+        if is_drivable(track_surface, self.x, self.y, wall_type) and cell not in self.visited:
+            self.visited.add(cell)
+            self.total_fitness += 4.0
 
     def cast_sensors(self, track_surface, width, height, wall_type):
         for i, rel_angle in enumerate(self.sensor_angles):
