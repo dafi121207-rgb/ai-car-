@@ -1,7 +1,7 @@
 import os
 import pygame
 from car import Car
-from tracks import TRACKS
+from tracks import TRACKS, draw_start_finish
 from genetic import next_generation
 from ui import draw_sidebar
 
@@ -83,6 +83,7 @@ def main():
             if alive_count == 0:
                 break
 
+        draw_start_finish(screen, active_track)
         if not HEADLESS:
             show_sensors = (sim_speed == 1)
             for car in population:

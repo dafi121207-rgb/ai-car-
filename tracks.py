@@ -36,6 +36,24 @@ def draw_png_track_3(surface, width=800, height=600):
     else:
         surface.fill(WALL_COLOR)
 
+def draw_start_finish(surface, track):
+    x, y = track["start"]
+    angle = pygame.math.Vector2(1, 0).rotate(track["angle"])
+    across = pygame.math.Vector2(-angle.y, angle.x)
+    start_end = pygame.Vector2(x, y)
+
+    # Start and finish share spawn line; draw after sensor updates so marking is visual only.
+    for step in range(-24, 24, 8):
+        color = (30, 230, 70) if (step // 8) % 2 == 0 else (255, 255, 255)
+        pygame.draw.line(surface, color, start_end + across * step, start_end + across * (step + 8), 5)
+
+    font = pygame.font.Font(None, 18)
+    label = font.render("START / FINISH", True, (255, 255, 255))
+    lx = max(2, min(round(start_end.x + 8), surface.get_width() - label.get_width() - 2))
+    ly = max(2, min(round(start_end.y - 20), surface.get_height() - label.get_height() - 2))
+    surface.blit(label, (lx, ly))
+
+
 # Daftar Track dengan koordinat START khusus per sirkuit
 TRACKS = [
     {"name": "PNG Track 1", "draw_func": draw_png_track_1, "start": (47, 497), "angle": 270, "wall_type": "red_black"},

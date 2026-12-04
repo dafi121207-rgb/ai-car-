@@ -13,6 +13,8 @@ class Car:
         self.x = float(x)
         self.y = float(y)
         self.angle = float(angle)
+        self.start_xy = (self.x, self.y)
+        self.start_angle = self.angle
         self.speed = 3
         self.rotation_speed = 5
         self.alive = True
@@ -34,11 +36,17 @@ class Car:
     def reset_for_track(self, start_pos, start_angle=0):
         self.x, self.y = map(float, start_pos)
         self.angle = float(start_angle)
+        self.start_xy = (self.x, self.y)
+        self.start_angle = self.angle
+        self.lap_complete = False
+        self.armed = False
         self.alive = True
         self.time_alive = 0
         self.total_fitness = 0.0
         self.distance_traveled = 0.0
         self.steering_effort = 0.0
+        self.lap_complete = False
+        self.armed = False
         self.sensors = [self.max_sensor_dist] * len(self.sensor_angles)
 
     def think_and_drive(self, track_surface, width=800, height=600, wall_type="red_black"):
@@ -49,6 +57,7 @@ class Car:
             self.alive = False
             return
 
+        previous_x, previous_y = self.x, self.y
         self.cast_sensors(track_surface, width, height, wall_type)
         if not self.alive:
             return
@@ -59,6 +68,7 @@ class Car:
         rad = math.radians(self.angle)
         self.x += math.cos(rad) * self.speed
         self.y += math.sin(rad) * self.speed
+        self.check_lap_crossing(previous_x, previous_y)
         self.time_alive += 1
         self.distance_traveled += self.speed
         self.steering_effort += abs(steer_decision)
@@ -66,6 +76,21 @@ class Car:
         # Reward staying alive and maintaining forward clearance; penalize oscillatory steering.
         forward_clearance = self.sensors[len(self.sensors) // 2] / self.max_sensor_dist
         self.total_fitness += 1.0 + 0.25 * forward_clearance - 0.05 * abs(steer_decision)
+
+    def check_lap_crossing(self, previous_x, previous_y):
+        if not hasattr(self, "start_xy"):
+            return
+        sx, sy = self.start_xy
+        start_rad = math.radians(self.start_angle)
+        forward = (math.cos(start_rad), math.sin(start_rad))
+        side = (self.x - sx) * forward[0] + (self.y - sy) * forward[1]
+        previous_side = (previous_x - sx) * forward[0] + (previous_y - sy) * forward[1]
+        if self.armed and previous_side < 0 <= side:
+            self.lap_complete = True
+            self.total_fitness += 1000.0
+            self.alive = False
+        elif self.distance_traveled > 400 and abs(side) > 14:
+            self.armed = True
 
     def cast_sensors(self, track_surface, width, height, wall_type):
         for i, rel_angle in enumerate(self.sensor_angles):

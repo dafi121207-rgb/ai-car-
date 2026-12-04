@@ -81,6 +81,17 @@ class CarTests(unittest.TestCase):
         car.cast_sensors(surface, 80, 80, "black")
         self.assertFalse(car.alive)
 
+    def test_start_finish_crossing_marks_lap_complete(self):
+        car = Car(100, 100, 0)
+        car.reset_for_track((100, 100), 0)
+        car.distance_traveled = 500
+        car.armed = True
+        car.x, car.y = 103, 100
+        car.check_lap_crossing(97, 100)
+        self.assertTrue(car.lap_complete)
+        self.assertFalse(car.alive)
+        self.assertGreater(car.total_fitness, 0)
+
 
 if __name__ == "__main__":
     unittest.main()
